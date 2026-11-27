@@ -1,217 +1,494 @@
-/*
- * MODELO DE JOGO — Jogos VR
- * -------------------------
- * Este arquivo é seu. Troque a lógica, o placar e as regras.
- * O que NÃO deve mudar é o contrato com o portal, explicado abaixo.
- */
-(function () {
-  "use strict";
 
-  // 1. Configuração: mude à vontade.
-  var CONFIG = {
-    rounds: 10,
-    title: "Clique no Alvo",
-  };
+// CORRIDA INSANA - Jogo de corrida de motos
+// Criado para a turma 8A
 
-  var state = {
-    score: 0,
-    round: 0,
-    startedAt: null,
-    finished: false,
-    timerId: null,
-  };
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
 
-  var els = {
-    board: document.getElementById("board"),
-    score: document.getElementById("score"),
-    total: document.getElementById("total"),
-    timer: document.getElementById("timer"),
-    hint: document.getElementById("start-hint"),
-    restart: document.getElementById("restart"),
-    result: document.getElementById("result"),
-    resultText: document.getElementById("result-text"),
-    playAgain: document.getElementById("play-again"),
-  };
+const faseTexto = document.getElementById("fase");
+const vidasTexto = document.getElementById("vidas");
+const pontosTexto = document.getElementById("pontos");
 
-  // 2. Avisa o portal que o jogo carregou.
-  window.parent.postMessage({ type: "vrgame:ready" }, "*");
+const telaInicial = document.getElementById("telaInicial");
+const telaFinal = document.getElementById("telaFinal");
+const tituloFinal = document.getElementById("tituloFinal");
+const textoFinal = document.getElementById("textoFinal");
 
-  function formatTime(ms) {
-    return (ms / 1000).toFixed(1).replace(".", ",") + "s";
+const startButton = document.getElementById("startButton");
+const restartButton = document.getElementById("restartButton");
+const themeButton = document.getElementById("themeButton");
+
+const leftButton = document.getElementById("leftButton");
+const rightButton = document.getElementById("rightButton");
+
+const LARGURA = 600;
+const ALTURA = 700;
+
+const moto = {
+  x: 280,
+  y: 550,
+  largura: 40,
+  altura: 75,
+  velocidade: 6
+};
+
+let vidas = 3;
+let pontos = 0;
+let fase = 1;
+let tempo = 0;
+let tempoInicio = 0;
+let obstaculos = [];
+let teclas = {};
+let jogando = false;
+let quadroAnterior = 0;
+let tempoAcumulado = 0;
+let faixaAnimada = 0;
+let movimento = 0;
+let proximoObstaculo = 0;
+
+const DURACAO_FASE = 10000;
+const TEMPO_JOGO = 100000;
+
+// Envia mensagens para o portal que recebe o jogo.
+function enviarMensagem(tipo, dados = {}) {
+  if (window.parent !== window) {
+    window.parent.postMessage({
+      type: tipo,
+      ...dados
+    }, "*");
   }
+}
 
-  function startTimer() {
-    if (state.startedAt) return;
-    state.startedAt = Date.now();
-    state.timerId = window.setInterval(function () {
-      els.timer.textContent = formatTime(Date.now() - state.startedAt);
-    }, 100);
-  }
+// Informa ao portal que o jogo está pronto.
+enviarMensagem("vrgame:ready");
 
-  function stopTimer() {
-    if (state.timerId) {
-      window.clearInterval(state.timerId);
-      state.timerId = null;
-    }
-  }
+// Comunica a altura da página ao portal.
+function atualizarAltura() {
+  enviarMensagem("vrgame:resize", {
+    height: document.documentElement.scrollHeight
+  });
+}
 
-  function spawnTarget() {
-    var old = els.board.querySelector(".target");
-    if (old) old.remove();
+window.addEventListener("resize", atualizarAltura);
+window.addEventListener("load", atualizarAltura);
 
-    var size = 64;
-    var maxX = Math.max(0, els.board.clientWidth - size - 8);
-    var maxY = Math.max(0, els.board.clientHeight - size - 8);
+// Recebe o tema e o pedido de tela cheia do portal.
+window.addEventListener("message", function(event) {
+  const mensagem = event.data;
 
-    var button = document.createElement("button");
-    button.type = "button";
-    button.className = "target";
-    button.setAttribute("aria-label", "Alvo " + (state.round + 1));
-    button.style.left = 4 + Math.random() * maxX + "px";
-    button.style.top = 4 + Math.random() * maxY + "px";
-    button.addEventListener("click", hitTarget);
-    els.board.appendChild(button);
-    button.focus();
-  }
+  if (!mensagem || typeof mensagem !== "object") return;
 
-  function hitTarget() {
-    if (state.finished) return;
-    startTimer();
-
-    state.score += 1;
-    state.round += 1;
-    els.score.textContent = String(state.score);
-
-    if (state.round >= CONFIG.rounds) {
-      finish();
-      return;
-    }
-
-    spawnTarget();
-  }
-
-  function finish() {
-    state.finished = true;
-    stopTimer();
-    var timeMs = state.startedAt ? Date.now() - state.startedAt : 0;
-
-    els.result.hidden = false;
-    els.resultText.textContent =
-      "Você acertou " +
-      state.score +
-      " de " +
-      CONFIG.rounds +
-      " alvos em " +
-      formatTime(timeMs) +
-      ".";
-
-    // 3. Avisa o portal que a partida terminou e envia o resultado.
-    window.parent.postMessage(
-      {
-        type: "vrgame:finish",
-        score: state.score,
-        maxScore: CONFIG.rounds,
-        timeMs: timeMs,
-        detail: { mode: "template" },
-      },
-      "*"
+  if (mensagem.type === "vrgame:theme") {
+    document.body.classList.toggle(
+      "tema-claro",
+      mensagem.theme === "light"
     );
   }
 
-  function reset() {
-    stopTimer();
-    state.score = 0;
-    state.round = 0;
-    state.startedAt = null;
-    state.finished = false;
-    els.score.textContent = "0";
-    els.timer.textContent = "0,0s";
-    els.result.hidden = true;
-    els.hint.hidden = false;
-    els.total.textContent = String(CONFIG.rounds);
-
-    var old = els.board.querySelector(".target");
-    if (old) old.remove();
-  }
-
-  // 4. O portal avisa se o tema é claro ou escuro.
-  function applyTheme(theme) {
-    if (theme === "dark" || theme === "light") {
-      document.documentElement.dataset.theme = theme;
+  if (mensagem.type === "vrgame:fullscreen") {
+    if (mensagem.enabled) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
     }
   }
+});
 
-  // Na nova aba não existe portal: ?theme= > localStorage > preferência do sistema.
-  function preferredTheme() {
-    try {
-      var fromQuery = new URLSearchParams(window.location.search).get("theme");
-      if (fromQuery === "dark" || fromQuery === "light") return fromQuery;
-    } catch (error) {
-      // URLSearchParams indisponível: segue para a próxima opção
-    }
+// Desenha a pista da cidade.
+function desenharPista() {
+  // Gramado nas laterais.
+  ctx.fillStyle = "#247a35";
+  ctx.fillRect(0, 0, LARGURA, ALTURA);
 
-    try {
-      var saved = window.localStorage.getItem("theme");
-      if (saved === "dark" || saved === "light") return saved;
-    } catch (error) {
-      // armazenamento bloqueado: usa a preferência do sistema
-    }
+  // Rua.
+  ctx.fillStyle = "#333333";
+  ctx.fillRect(80, 0, 440, ALTURA);
 
-    return window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
+  // Bordas da rua.
+  ctx.fillStyle = "#eeeeee";
+  ctx.fillRect(80, 0, 8, ALTURA);
+  ctx.fillRect(512, 0, 8, ALTURA);
+
+  // Faixas da pista.
+  ctx.fillStyle = "#ffffff";
+
+  for (let y = -80 + faixaAnimada; y < ALTURA; y += 140) {
+    ctx.fillRect(225, y, 8, 65);
+    ctx.fillRect(367, y, 8, 65);
   }
 
-  var lastHeight = 0;
+  // Prédios da cidade.
+  ctx.fillStyle = "#64748b";
 
-  function reportHeight() {
-    var height = Math.ceil(document.body.getBoundingClientRect().height);
-    if (Math.abs(height - lastHeight) < 4) return;
-    lastHeight = height;
-    window.parent.postMessage({ type: "vrgame:resize", height: height }, "*");
-  }
+  for (let i = 0; i < 5; i++) {
+    const y = (i * 160 + movimento * 0.5) % 850 - 100;
 
-  window.addEventListener("message", function (event) {
-    if (!event.data) return;
+    ctx.fillRect(5, y, 60, 80);
+    ctx.fillRect(535, y + 50, 60, 80);
 
-    if (event.data.type === "vrgame:theme") {
-      applyTheme(event.data.theme);
+    ctx.fillStyle = "#facc15";
+
+    for (let janela = 0; janela < 3; janela++) {
+      ctx.fillRect(15 + janela * 15, y + 15, 8, 12);
+      ctx.fillRect(545 + janela * 15, y + 65, 8, 12);
     }
 
-    if (event.data.type === "vrgame:fullscreen") {
-      document.documentElement.classList.toggle(
-        "is-fullscreen",
-        Boolean(event.data.fullscreen)
-      );
+    ctx.fillStyle = "#64748b";
+  }
+}
+
+// Desenha a moto do jogador.
+function desenharMoto() {
+  ctx.save();
+
+  ctx.translate(moto.x + moto.largura / 2, moto.y);
+
+  // Rodas.
+  ctx.fillStyle = "#111111";
+  ctx.fillRect(-17, 5, 10, 25);
+  ctx.fillRect(7, 5, 10, 25);
+  ctx.fillRect(-17, 48, 10, 25);
+  ctx.fillRect(7, 48, 10, 25);
+
+  // Corpo da moto.
+  ctx.fillStyle = "#ef2222";
+  ctx.fillRect(-13, 15, 26, 45);
+
+  // Banco.
+  ctx.fillStyle = "#222222";
+  ctx.fillRect(-11, 30, 22, 15);
+
+  // Farol.
+  ctx.fillStyle = "#facc15";
+  ctx.fillRect(-7, 5, 14, 9);
+
+  // Piloto.
+  ctx.fillStyle = "#2563eb";
+  ctx.beginPath();
+  ctx.arc(0, 28, 10, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Capacete.
+  ctx.fillStyle = "#facc15";
+  ctx.beginPath();
+  ctx.arc(0, 20, 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+// Desenha os carros e obstáculos.
+function desenharObstaculo(obstaculo) {
+  ctx.save();
+
+  ctx.translate(obstaculo.x, obstaculo.y);
+
+  if (obstaculo.tipo === "carro") {
+    ctx.fillStyle = "#2563eb";
+    ctx.fillRect(0, 0, 45, 75);
+
+    ctx.fillStyle = "#bfdbfe";
+    ctx.fillRect(7, 10, 31, 18);
+    ctx.fillRect(7, 48, 31, 14);
+
+    ctx.fillStyle = "#111111";
+    ctx.fillRect(-4, 10, 5, 18);
+    ctx.fillRect(44, 10, 5, 18);
+    ctx.fillRect(-4, 48, 5, 18);
+    ctx.fillRect(44, 48, 5, 18);
+  } else {
+    ctx.fillStyle = "#f97316";
+    ctx.beginPath();
+    ctx.moveTo(22, 0);
+    ctx.lineTo(45, 55);
+    ctx.lineTo(0, 55);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(10, 35, 25, 7);
+  }
+
+  ctx.restore();
+}
+
+// Cria obstáculos na pista.
+function criarObstaculo() {
+  const posicoes = [115, 255, 400];
+  const x = posicoes[Math.floor(Math.random() * posicoes.length)];
+
+  obstaculos.push({
+    x: x,
+    y: -90,
+    largura: 45,
+    altura: 75,
+    tipo: Math.random() > 0.3 ? "carro" : "cone",
+    velocidade: 3 + fase * 0.6,
+    contado: false
+  });
+}
+
+// Verifica se a moto bateu.
+function verificarColisao(a, b) {
+  const margem = 8;
+
+  return (
+    a.x + margem < b.x + b.largura - margem &&
+    a.x + a.largura - margem > b.x + margem &&
+    a.y + margem < b.y + b.altura - margem &&
+    a.y + a.altura - margem > b.y + margem
+  );
+}
+
+// Atualiza os obstáculos.
+function atualizarObstaculos() {
+  for (let i = obstaculos.length - 1; i >= 0; i--) {
+    const obstaculo = obstaculos[i];
+
+    obstaculo.y += obstaculo.velocidade;
+
+    if (verificarColisao(moto, obstaculo)) {
+      vidas--;
+      vidasTexto.textContent = vidas;
+
+      obstaculos.splice(i, 1);
+
+      if (vidas <= 0) {
+        terminarJogo(false);
+        return;
+      }
+
+      continue;
+    }
+
+    if (obstaculo.y > ALTURA) {
+      if (!obstaculo.contado) {
+        pontos += 10;
+        pontosTexto.textContent = pontos;
+      }
+
+      obstaculos.splice(i, 1);
+    }
+  }
+}
+
+// Movimenta a moto.
+function atualizarMoto() {
+  if (teclas.ArrowLeft || teclas.a || teclas.A) {
+    moto.x -= moto.velocidade;
+  }
+
+  if (teclas.ArrowRight || teclas.d || teclas.D) {
+    moto.x += moto.velocidade;
+  }
+
+  if (teclas.ArrowUp || teclas.w || teclas.W) {
+    moto.y -= moto.velocidade;
+  }
+
+  if (teclas.ArrowDown || teclas.s || teclas.S) {
+    moto.y += moto.velocidade;
+  }
+
+  // Mantém a moto dentro da pista.
+  moto.x = Math.max(95, Math.min(465, moto.x));
+  moto.y = Math.max(50, Math.min(ALTURA - 85, moto.y));
+}
+
+// Atualiza a fase.
+function atualizarFase() {
+  const tempoDecorrido = performance.now() - tempoInicio;
+
+  const novaFase = Math.min(
+    10,
+    Math.floor(tempoDecorrido / DURACAO_FASE) + 1
+  );
+
+  if (novaFase > fase) {
+    fase = novaFase;
+    faseTexto.textContent = fase;
+  }
+}
+
+// Desenha tudo na tela.
+function desenharJogo() {
+  ctx.clearRect(0, 0, LARGURA, ALTURA);
+
+  desenharPista();
+
+  obstaculos.forEach(desenharObstaculo);
+
+  desenharMoto();
+
+  // Mostra a velocidade da fase.
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 17px Arial";
+  ctx.fillText("FASE " + fase, 15, 30);
+}
+
+// Atualização principal.
+function atualizar(delta) {
+  if (!jogando) return;
+
+  const fator = Math.min(delta / 16.67, 2);
+
+  movimento += fator;
+  faixaAnimada = (faixaAnimada + 7 * fator) % 140;
+
+  atualizarMoto();
+  atualizarFase();
+
+  tempoAcumulado += delta;
+  proximoObstaculo -= delta;
+
+  if (proximoObstaculo <= 0) {
+    criarObstaculo();
+    proximoObstaculo = Math.max(650, 1450 - fase * 75);
+  }
+
+  atualizarObstaculos();
+
+  if (!jogando) return;
+
+  if (performance.now() - tempoInicio >= TEMPO_JOGO) {
+    terminarJogo(true);
+  }
+}
+
+// Ciclo de animação.
+function loop(tempoAtual) {
+  const delta = quadroAnterior ? tempoAtual - quadroAnterior : 16.67;
+  quadroAnterior = tempoAtual;
+
+  if (jogando) {
+    atualizar(delta);
+  }
+
+  desenharJogo();
+
+  if (jogando) {
+    requestAnimationFrame(loop);
+  }
+}
+
+// Começa a corrida.
+function iniciarJogo() {
+  vidas = 3;
+  pontos = 0;
+  fase = 1;
+
+  moto.x = 280;
+  moto.y = 550;
+
+  obstaculos = [];
+  teclas = {};
+
+  tempoAcumulado = 0;
+  proximoObstaculo = 0;
+  movimento = 0;
+  faixaAnimada = 0;
+
+  faseTexto.textContent = "1 / 10";
+  vidasTexto.textContent = vidas;
+  pontosTexto.textContent = pontos;
+
+  telaInicial.classList.add("escondido");
+  telaFinal.classList.add("escondido");
+
+  tempoInicio = performance.now();
+  quadroAnterior = 0;
+  jogando = true;
+
+  requestAnimationFrame(loop);
+}
+
+// Finaliza o jogo.
+function terminarJogo(vitoria) {
+  if (!jogando) return;
+
+  jogando = false;
+
+  tituloFinal.textContent = vitoria ? "🏆 VOCÊ VENCEU!" : "💥 FIM DE JOGO!";
+  textoFinal.textContent = vitoria
+    ? "Parabéns! Você completou as 10 fases!"
+    : "Suas vidas acabaram. Tente novamente!";
+
+  telaFinal.classList.remove("escondido");
+
+  enviarMensagem("vrgame:finish", {
+    score: pontos,
+    maxScore: 100,
+    timeMs: Math.round(performance.now() - tempoInicio),
+    detail: {
+      jogo: "Corrida Insana",
+      fase: fase,
+      vidas: vidas
     }
   });
+}
 
-  els.board.addEventListener("pointerdown", function () {
-    if (state.round === 0 && !state.finished) {
-      els.hint.hidden = true;
-      spawnTarget();
-    }
-  });
-
-  els.restart.addEventListener("click", reset);
-  els.playAgain.addEventListener("click", reset);
-
-  applyTheme(preferredTheme());
-
-  if (window.self === window.top) {
-    document.documentElement.classList.add("is-standalone");
+// Controles do teclado.
+window.addEventListener("keydown", function(event) {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+    event.preventDefault();
   }
 
-  window.addEventListener("storage", function (event) {
-    if (event.key === "theme") applyTheme(event.newValue);
-  });
+  teclas[event.key] = true;
+});
 
-  window.addEventListener("resize", reportHeight);
-  if ("ResizeObserver" in window) {
-    new ResizeObserver(reportHeight).observe(document.body);
-  }
-  window.requestAnimationFrame(reportHeight);
+window.addEventListener("keyup", function(event) {
+  teclas[event.key] = false;
+});
 
-  els.total.textContent = String(CONFIG.rounds);
-  document.getElementById("title").textContent = CONFIG.title;
-})();
+window.addEventListener("blur", function() {
+  teclas = {};
+});
+
+// Controles para celular.
+leftButton.addEventListener("pointerdown", function() {
+  teclas.ArrowLeft = true;
+});
+
+leftButton.addEventListener("pointerup", function() {
+  teclas.ArrowLeft = false;
+});
+
+leftButton.addEventListener("pointerleave", function() {
+  teclas.ArrowLeft = false;
+});
+
+leftButton.addEventListener("pointercancel", function() {
+  teclas.ArrowLeft = false;
+});
+
+rightButton.addEventListener("pointerdown", function() {
+  teclas.ArrowRight = true;
+});
+
+rightButton.addEventListener("pointerup", function() {
+  teclas.ArrowRight = false;
+});
+
+rightButton.addEventListener("pointerleave", function() {
+  teclas.ArrowRight = false;
+});
+
+rightButton.addEventListener("pointercancel", function() {
+  teclas.ArrowRight = false;
+});
+
+// Botões de início e reinício.
+startButton.addEventListener("click", iniciarJogo);
+restartButton.addEventListener("click", iniciarJogo);
+
+// Alterna entre tema claro e escuro.
+themeButton.addEventListener("click", function() {
+  document.body.classList.toggle("tema-claro");
+
+  themeButton.textContent =
+    document.body.classList.contains("tema-claro") ? "☀️" : "🌙";
+});
+
+// Desenha a pista inicial.
+desenharJogo();
+atualizarAltura();
