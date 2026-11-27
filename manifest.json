@@ -1,16 +1,23 @@
+
 {
-  "slug": "meu-jogo",
-  "title": "Nome do meu jogo",
-  "author": "Seu nome",
-  "authorClass": "Sua turma",
+  "slug": "corrida-insana",
+  "title": "Corrida Insana",
+  "author": "Jogador",
+  "authorClass": "8A",
   "discipline": "Matemática",
-  "grades": ["6º", "7º"],
-  "tags": ["palavra-chave", "outra-palavra"],
-  "description": "Uma frase curta que explica o que o jogo ensina.",
-  "instructions": "Como jogar, em uma ou duas frases.",
-  "duration": 5,
+  "grades": ["8º ano"],
+  "tags": [
+    "corrida",
+    "motos",
+    "diversão",
+    "obstáculos",
+    "aventura"
+  ],
+  "description": "Um jogo de corrida de motos pelas ruas de uma cidade. Desvie dos obstáculos, cuide das suas vidas e complete as 10 fases!",
+  "instructions": "Use as setas do teclado para movimentar a moto. Desvie dos carros e cones. Você começa com 3 vidas. Chegue ao final para vencer!",
+  "duration": 3,
   "version": "1.0.0",
   "entry": "index.html",
   "cover": "cover.svg",
-  "createdAt": "2026-11-02"
+  "createdAt": "2026-11-27"
 }
