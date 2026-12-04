@@ -1,494 +1,145 @@
 
-// CORRIDA INSANA - Jogo de corrida de motos
-// Criado para a turma 8A
+(() => {
+  const canvas = document.createElement("canvas");
+  canvas.width = 400;
+  canvas.height = 600;
+  canvas.style.cssText = "width:100%;max-width:400px;background:#333;border:4px solid white;border-radius:12px;";
+  document.body.appendChild(canvas);
 
-const canvas = document.getElementById("gameCanvas");
-const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d");
+  let faixa = 1;
+  let pontos = 0;
+  let vidas = 3;
+  let obstaculos = [];
+  let rodando = false;
+  let pergunta = false;
+  let velocidade = 4;
 
-const faseTexto = document.getElementById("fase");
-const vidasTexto = document.getElementById("vidas");
-const pontosTexto = document.getElementById("pontos");
+  const faixas = [100, 200, 300];
+  let motoY = 500;
 
-const telaInicial = document.getElementById("telaInicial");
-const telaFinal = document.getElementById("telaFinal");
-const tituloFinal = document.getElementById("tituloFinal");
-const textoFinal = document.getElementById("textoFinal");
+  function desenhar() {
+    ctx.fillStyle = "#267044";
+    ctx.fillRect(0, 0, 400, 600);
 
-const startButton = document.getElementById("startButton");
-const restartButton = document.getElementById("restartButton");
-const themeButton = document.getElementById("themeButton");
+    ctx.fillStyle = "#444";
+    ctx.fillRect(40, 0, 320, 600);
 
-const leftButton = document.getElementById("leftButton");
-const rightButton = document.getElementById("rightButton");
-
-const LARGURA = 600;
-const ALTURA = 700;
-
-const moto = {
-  x: 280,
-  y: 550,
-  largura: 40,
-  altura: 75,
-  velocidade: 6
-};
-
-let vidas = 3;
-let pontos = 0;
-let fase = 10;
-let tempo = 0;
-let tempoInicio = 0;
-let obstaculos = [20];
-let teclas = {};
-let jogando = false;
-let quadroAnterior = 0;
-let tempoAcumulado = 0;
-let faixaAnimada = 0;
-let movimento = 0;
-let proximoObstaculo = 0;
-
-const DURACAO_FASE = 10000;
-const TEMPO_JOGO = 100000;
-
-// Envia mensagens para o portal que recebe o jogo.
-function enviarMensagem(tipo, dados = {}) {
-  if (window.parent !== window) {
-    window.parent.postMessage({
-      type: tipo,
-      ...dados
-    }, "*");
-  }
-}
-
-// Informa ao portal que o jogo está pronto.
-enviarMensagem("vrgame:ready");
-
-// Comunica a altura da página ao portal.
-function atualizarAltura() {
-  enviarMensagem("vrgame:resize", {
-    height: document.documentElement.scrollHeight
-  });
-}
-
-window.addEventListener("resize", atualizarAltura);
-window.addEventListener("load", atualizarAltura);
-
-// Recebe o tema e o pedido de tela cheia do portal.
-window.addEventListener("message", function(event) {
-  const mensagem = event.data;
-
-  if (!mensagem || typeof mensagem !== "object") return;
-
-  if (mensagem.type === "vrgame:theme") {
-    document.body.classList.toggle(
-      "tema-claro",
-      mensagem.theme === "light"
-    );
-  }
-
-  if (mensagem.type === "vrgame:fullscreen") {
-    if (mensagem.enabled) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-    } else if (document.fullscreenElement) {
-      document.exitFullscreen?.().catch(() => {});
-    }
-  }
-});
-
-// Desenha a pista da cidade.
-function desenharPista() {
-  // Gramado nas laterais.
-  ctx.fillStyle = "#247a35";
-  ctx.fillRect(0, 0, LARGURA, ALTURA);
-
-  // Rua.
-  ctx.fillStyle = "#333333";
-  ctx.fillRect(80, 0, 440, ALTURA);
-
-  // Bordas da rua.
-  ctx.fillStyle = "#eeeeee";
-  ctx.fillRect(80, 0, 8, ALTURA);
-  ctx.fillRect(512, 0, 8, ALTURA);
-
-  // Faixas da pista.
-  ctx.fillStyle = "#ffffff";
-
-  for (let y = -80 + faixaAnimada; y < ALTURA; y += 140) {
-    ctx.fillRect(225, y, 8, 65);
-    ctx.fillRect(367, y, 8, 65);
-  }
-
-  // Prédios da cidade.
-  ctx.fillStyle = "#64748b";
-
-  for (let i = 0; i < 5; i++) {
-    const y = (i * 160 + movimento * 0.5) % 850 - 100;
-
-    ctx.fillRect(5, y, 60, 80);
-    ctx.fillRect(535, y + 50, 60, 80);
-
-    ctx.fillStyle = "#facc15";
-
-    for (let janela = 0; janela < 3; janela++) {
-      ctx.fillRect(15 + janela * 15, y + 15, 8, 12);
-      ctx.fillRect(545 + janela * 15, y + 65, 8, 12);
-    }
-
-    ctx.fillStyle = "#64748b";
-  }
-}
-
-// Desenha a moto do jogador.
-function desenharMoto() {
-  ctx.save();
-
-  ctx.translate(moto.x + moto.largura / 2, moto.y);
-
-  // Rodas.
-  ctx.fillStyle = "#111111";
-  ctx.fillRect(-17, 5, 10, 25);
-  ctx.fillRect(7, 5, 10, 25);
-  ctx.fillRect(-17, 48, 10, 25);
-  ctx.fillRect(7, 48, 10, 25);
-
-  // Corpo da moto.
-  ctx.fillStyle = "#ef2222";
-  ctx.fillRect(-13, 15, 26, 45);
-
-  // Banco.
-  ctx.fillStyle = "#222222";
-  ctx.fillRect(-11, 30, 22, 15);
-
-  // Farol.
-  ctx.fillStyle = "#facc15";
-  ctx.fillRect(-7, 5, 14, 9);
-
-  // Piloto.
-  ctx.fillStyle = "#2563eb";
-  ctx.beginPath();
-  ctx.arc(0, 28, 10, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Capacete.
-  ctx.fillStyle = "#facc15";
-  ctx.beginPath();
-  ctx.arc(0, 20, 9, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.restore();
-}
-
-// Desenha os carros e obstáculos.
-function desenharObstaculo(obstaculo) {
-  ctx.save();
-
-  ctx.translate(obstaculo.x, obstaculo.y);
-
-  if (obstaculo.tipo === "carro") {
-    ctx.fillStyle = "#2563eb";
-    ctx.fillRect(0, 0, 45, 75);
-
-    ctx.fillStyle = "#bfdbfe";
-    ctx.fillRect(7, 10, 31, 18);
-    ctx.fillRect(7, 48, 31, 14);
-
-    ctx.fillStyle = "#111111";
-    ctx.fillRect(-4, 10, 5, 18);
-    ctx.fillRect(44, 10, 5, 18);
-    ctx.fillRect(-4, 48, 5, 18);
-    ctx.fillRect(44, 48, 5, 18);
-  } else {
-    ctx.fillStyle = "#f97316";
+    ctx.strokeStyle = "white";
+    ctx.setLineDash([25, 20]);
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(22, 0);
-    ctx.lineTo(45, 55);
-    ctx.lineTo(0, 55);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(150, 0);
+    ctx.lineTo(150, 600);
+    ctx.moveTo(250, 0);
+    ctx.lineTo(250, 600);
+    ctx.stroke();
+    ctx.setLineDash([]);
 
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(10, 35, 25, 7);
+    obstaculos.forEach(o => {
+      ctx.font = "35px Arial";
+      ctx.fillText("🚧", o.x - 18, o.y);
+    });
+
+    ctx.font = "45px Arial";
+    ctx.fillText("🏍️", faixas[faixa] - 22, motoY);
+
+    ctx.fillStyle = "white";
+    ctx.font = "20px Arial";
+    ctx.fillText("Pontos: " + pontos, 10, 30);
+    ctx.fillText("Vidas: " + vidas, 280, 30);
   }
 
-  ctx.restore();
-}
+  function criarObstaculo() {
+    const f = Math.floor(Math.random() * 3);
+    obstaculos.push({ x: faixas[f], y: -20, faixa: f });
+  }
 
-// Cria obstáculos na pista.
-function criarObstaculo() {
-  const posicoes = [115, 255, 400];
-  const x = posicoes[Math.floor(Math.random() * posicoes.length)];
+  function mover() {
+    if (!rodando || pergunta) return;
 
-  obstaculos.push({
-    x: x,
-    y: -90,
-    largura: 45,
-    altura: 75,
-    tipo: Math.random() > 0.3 ? "carro" : "cone",
-    velocidade: 3 + fase * 0.6,
-    contado: false
-  });
-}
+    obstaculos.forEach(o => {
+      o.y += velocidade;
 
-// Verifica se a moto bateu.
-function verificarColisao(a, b) {
-  const margem = 8;
+      if (o.faixa === faixa &&
+          o.y > motoY - 50 &&
+          o.y < motoY + 10) {
+        vidas--;
+        o.y = 700;
+      }
+    });
 
-  return (
-    a.x + margem < b.x + b.largura - margem &&
-    a.x + a.largura - margem > b.x + margem &&
-    a.y + margem < b.y + b.altura - margem &&
-    a.y + a.altura - margem > b.y + margem
-  );
-}
+    obstaculos = obstaculos.filter(o => o.y < 650);
 
-// Atualiza os obstáculos.
-function atualizarObstaculos() {
-  for (let i = obstaculos.length - 1; i >= 0; i--) {
-    const obstaculo = obstaculos[i];
+    if (vidas <= 0) {
+      rodando = false;
+      alert("Fim de jogo! Você fez " + pontos + " pontos!");
+      return;
+    }
 
-    obstaculo.y += obstaculo.velocidade;
+    desenhar();
+    requestAnimationFrame(mover);
+  }
 
-    if (verificarColisao(moto, obstaculo)) {
+  function desafio() {
+    pergunta = true;
+    const a = Math.floor(Math.random() * 10) + 1;
+    const b = Math.floor(Math.random() * 10) + 1;
+    const resposta = Number(prompt("Desafio de Matemática!\nQuanto é " + a + " + " + b + "?"));
+
+    if (resposta === a + b) {
+      pontos += 50;
+      alert("Parabéns! +50 pontos!");
+    } else {
       vidas--;
-      vidasTexto.textContent = vidas;
-
-      obstaculos.splice(i, 1);
-
-      if (vidas <= 0) {
-        terminarJogo(false);
-        return;
-      }
-
-      continue;
+      alert("Resposta incorreta! A resposta era " + (a + b));
     }
 
-    if (obstaculo.y > ALTURA) {
-      if (!obstaculo.contado) {
-        pontos += 10;
-        pontosTexto.textContent = pontos;
-      }
-
-      obstaculos.splice(i, 1);
+    pergunta = false;
+    if (vidas <= 0) {
+      rodando = false;
+      alert("Fim de jogo! Pontos: " + pontos);
+    } else {
+      mover();
     }
   }
-}
 
-// Movimenta a moto.
-function atualizarMoto() {
-  if (teclas.ArrowLeft || teclas.a || teclas.A) {
-    moto.x -= moto.velocidade;
-  }
-
-  if (teclas.ArrowRight || teclas.d || teclas.D) {
-    moto.x += moto.velocidade;
-  }
-
-  if (teclas.ArrowUp || teclas.w || teclas.W) {
-    moto.y -= moto.velocidade;
-  }
-
-  if (teclas.ArrowDown || teclas.s || teclas.S) {
-    moto.y += moto.velocidade;
-  }
-
-  // Mantém a moto dentro da pista.
-  moto.x = Math.max(95, Math.min(465, moto.x));
-  moto.y = Math.max(50, Math.min(ALTURA - 85, moto.y));
-}
-
-// Atualiza a fase.
-function atualizarFase() {
-  const tempoDecorrido = performance.now() - tempoInicio;
-
-  const novaFase = Math.min(
-    10,
-    Math.floor(tempoDecorrido / DURACAO_FASE) + 1
-  );
-
-  if (novaFase > fase) {
-    fase = novaFase;
-    faseTexto.textContent = fase;
-  }
-}
-
-// Desenha tudo na tela.
-function desenharJogo() {
-  ctx.clearRect(0, 0, LARGURA, ALTURA);
-
-  desenharPista();
-
-  obstaculos.forEach(desenharObstaculo);
-
-  desenharMoto();
-
-  // Mostra a velocidade da fase.
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 17px Arial";
-  ctx.fillText("FASE " + fase, 15, 30);
-}
-
-// Atualização principal.
-function atualizar(delta) {
-  if (!jogando) return;
-
-  const fator = Math.min(delta / 16.67, 2);
-
-  movimento += fator;
-  faixaAnimada = (faixaAnimada + 7 * fator) % 140;
-
-  atualizarMoto();
-  atualizarFase();
-
-  tempoAcumulado += delta;
-  proximoObstaculo -= delta;
-
-  if (proximoObstaculo <= 0) {
-    criarObstaculo();
-    proximoObstaculo = Math.max(650, 1450 - fase * 75);
-  }
-
-  atualizarObstaculos();
-
-  if (!jogando) return;
-
-  if (performance.now() - tempoInicio >= TEMPO_JOGO) {
-    terminarJogo(true);
-  }
-}
-
-// Ciclo de animação.
-function loop(tempoAtual) {
-  const delta = quadroAnterior ? tempoAtual - quadroAnterior : 16.67;
-  quadroAnterior = tempoAtual;
-
-  if (jogando) {
-    atualizar(delta);
-  }
-
-  desenharJogo();
-
-  if (jogando) {
-    requestAnimationFrame(loop);
-  }
-}
-
-// Começa a corrida.
-function iniciarJogo() {
-  vidas = 3;
-  pontos = 0;
-  fase = 1;
-
-  moto.x = 280;
-  moto.y = 550;
-
-  obstaculos = [];
-  teclas = {};
-
-  tempoAcumulado = 0;
-  proximoObstaculo = 0;
-  movimento = 0;
-  faixaAnimada = 0;
-
-  faseTexto.textContent = "1 / 10";
-  vidasTexto.textContent = vidas;
-  pontosTexto.textContent = pontos;
-
-  telaInicial.classList.add("escondido");
-  telaFinal.classList.add("escondido");
-
-  tempoInicio = performance.now();
-  quadroAnterior = 0;
-  jogando = true;
-
-  requestAnimationFrame(loop);
-}
-
-// Finaliza o jogo.
-function terminarJogo(vitoria) {
-  if (!jogando) return;
-
-  jogando = false;
-
-  tituloFinal.textContent = vitoria ? "🏆 VOCÊ VENCEU!" : "💥 FIM DE JOGO!";
-  textoFinal.textContent = vitoria
-    ? "Parabéns! Você completou as 10 fases!"
-    : "Suas vidas acabaram. Tente novamente!";
-
-  telaFinal.classList.remove("escondido");
-
-  enviarMensagem("vrgame:finish", {
-    score: pontos,
-    maxScore: 100,
-    timeMs: Math.round(performance.now() - tempoInicio),
-    detail: {
-      jogo: "Corrida Insana",
-      fase: fase,
-      vidas: vidas
-    }
+  document.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft" && faixa > 0) faixa--;
+    if (e.key === "ArrowRight" && faixa < 2) faixa++;
+    desenhar();
   });
-}
 
-// Controles do teclado.
-window.addEventListener("keydown", function(event) {
-  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
-    event.preventDefault();
-  }
+  const esquerda = document.createElement("button");
+  esquerda.textContent = "⬅️";
+  esquerda.onclick = () => {
+    if (faixa > 0) faixa--;
+    desenhar();
+  };
 
-  teclas[event.key] = true;
-});
+  const direita = document.createElement("button");
+  direita.textContent = "➡️";
+  direita.onclick = () => {
+    if (faixa < 2) faixa++;
+    desenhar();
+  };
 
-window.addEventListener("keyup", function(event) {
-  teclas[event.key] = false;
-});
+  document.body.append(esquerda, direita);
 
-window.addEventListener("blur", function() {
-  teclas = {};
-});
+  const iniciar = document.createElement("button");
+  iniciar.textContent = "🏁 COMEÇAR CORRIDA";
+  iniciar.onclick = () => {
+    if (rodando) return;
+    rodando = true;
+    mover();
+    setInterval(() => {
+      if (rodando && !pergunta) criarObstaculo();
+    }, 1300);
+    setInterval(() => {
+      if (rodando && !pergunta) desafio();
+    }, 12000);
+  };
 
-// Controles para celular.
-leftButton.addEventListener("pointerdown", function() {
-  teclas.ArrowLeft = true;
-});
-
-leftButton.addEventListener("pointerup", function() {
-  teclas.ArrowLeft = false;
-});
-
-leftButton.addEventListener("pointerleave", function() {
-  teclas.ArrowLeft = false;
-});
-
-leftButton.addEventListener("pointercancel", function() {
-  teclas.ArrowLeft = false;
-});
-
-rightButton.addEventListener("pointerdown", function() {
-  teclas.ArrowRight = true;
-});
-
-rightButton.addEventListener("pointerup", function() {
-  teclas.ArrowRight = false;
-});
-
-rightButton.addEventListener("pointerleave", function() {
-  teclas.ArrowRight = false;
-});
-
-rightButton.addEventListener("pointercancel", function() {
-  teclas.ArrowRight = false;
-});
-
-// Botões de início e reinício.
-startButton.addEventListener("click", iniciarJogo);
-restartButton.addEventListener("click", iniciarJogo);
-
-// Alterna entre tema claro e escuro.
-themeButton.addEventListener("click", function() {
-  document.body.classList.toggle("tema-claro");
-
-  themeButton.textContent =
-    document.body.classList.contains("tema-claro") ? "☀️" : "🌙";
-});
-
-// Desenha a pista inicial.
-desenharJogo();
-atualizarAltura();
+  document.body.appendChild(iniciar);
+  desenhar();
+})();
