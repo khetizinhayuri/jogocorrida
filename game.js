@@ -34,10 +34,10 @@ const moto = {
 
 let vidas = 3;
 let pontos = 0;
-let fase = 1;
+let fase = 10;
 let tempo = 0;
 let tempoInicio = 0;
-let obstaculos = [];
+let obstaculos = [20];
 let teclas = {};
 let jogando = false;
 let quadroAnterior = 0;
