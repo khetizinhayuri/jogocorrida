@@ -1,245 +1,67 @@
-
-/* Estilo principal da Corrida Insana */
-
-:root {
-  color-scheme: dark;
-  --fundo: #111827;
-  --painel: #1f2937;
-  --texto: #ffffff;
-  --destaque: #facc15;
-  --botao: #ef4444;
-}
-
 * {
+  margin: 0;
+  padding: 0;
   box-sizing: border-box;
 }
 
 body {
-  margin: 0;
-  padding: 16px;
-  background: var(--fundo);
-  color: var(--texto);
   font-family: Arial, sans-serif;
-  transition: background 0.2s, color 0.2s;
+  background: linear-gradient(135deg, #101827, #0077ff);
+  color: white;
+  text-align: center;
+  min-height: 100vh;
+  padding: 25px;
 }
 
-.container {
-  width: 100%;
-  max-width: 750px;
-  margin: auto;
-}
-
-.topo {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
+h1 {
+  color: #ffcc00;
+  font-size: 38px;
   margin-bottom: 20px;
+  text-shadow: 3px 3px 5px black;
 }
 
-.topo h1 {
-  color: var(--destaque);
-  font-size: clamp(23px, 5vw, 34px);
-  margin: 0;
-}
-
-.topo p {
-  margin: 6px 0 0;
-  color: #cbd5e1;
+canvas {
+  display: block;
+  margin: 20px auto;
+  border: 5px solid #ffcc00;
+  border-radius: 15px;
+  box-shadow: 0 0 20px #ffcc00;
+  max-width: 100%;
 }
 
 button {
-  min-width: 48px;
-  min-height: 48px;
+  background: linear-gradient(45deg, #ff6600, #ffcc00);
+  color: #111;
   border: none;
+  padding: 15px 25px;
+  margin: 10px;
   border-radius: 12px;
-  cursor: pointer;
   font-size: 18px;
   font-weight: bold;
-  touch-action: manipulation;
+  cursor: pointer;
+  transition: 0.3s;
 }
 
-button:focus-visible {
-  outline: 3px solid var(--destaque);
-  outline-offset: 3px;
+button:hover {
+  transform: scale(1.08);
+  background: #ffffff;
 }
 
-.botao-tema {
-  background: var(--painel);
-  color: var(--texto);
+button:active {
+  transform: scale(0.95);
 }
 
-.painel {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin-bottom: 15px;
-}
+@media (max-width: 500px) {
+  h1 {
+    font-size: 28px;
+  }
 
-.informacao {
-  background: var(--painel);
-  padding: 12px 5px;
-  border-radius: 12px;
-  text-align: center;
-}
-
-.informacao span {
-  display: block;
-  font-size: 12px;
-  color: #cbd5e1;
-  margin-bottom: 5px;
-}
-
-.informacao strong {
-  font-size: 22px;
-  color: var(--destaque);
-}
-
-.area-jogo {
-  position: relative;
-  width: 100%;
-  overflow: hidden;
-  border: 4px solid #374151;
-  border-radius: 16px;
-  background: #374151;
-}
-
-#gameCanvas {
-  display: block;
-  width: 100%;
-  height: auto;
-  background: #374151;
-}
-
-.mensagem {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  text-align: center;
-  background: rgba(15, 23, 42, 0.91);
-}
-
-.mensagem h2 {
-  color: var(--destaque);
-  font-size: clamp(22px, 5vw, 34px);
-}
-
-.mensagem p {
-  max-width: 350px;
-  line-height: 1.5;
-}
-
-.escondido {
-  display: none;
-}
-
-.botao-principal {
-  padding: 12px 22px;
-  background: var(--botao);
-  color: white;
-  margin-top: 15px;
-}
-
-.botao-principal:hover {
-  filter: brightness(1.15);
-}
-
-.controles {
-  margin-top: 20px;
-  padding: 18px;
-  background: var(--painel);
-  border-radius: 14px;
-  text-align: center;
-}
-
-.controles h2 {
-  margin-top: 0;
-  color: var(--destaque);
-}
-
-.controles p {
-  line-height: 1.5;
-}
-
-.botoes-controle {
-  display: flex;
-  justify-content: center;
-  gap: 25px;
-  margin: 15px 0;
-}
-
-.botoes-controle button {
-  width: 75px;
-  height: 55px;
-  background: var(--botao);
-  color: white;
-  font-size: 25px;
-}
-
-.dica {
-  color: #cbd5e1;
-  font-size: 14px;
-}
-
-footer {
-  padding: 15px;
-  text-align: center;
-  color: #9ca3af;
-  font-size: 13px;
-}
-
-/* Tema claro */
-
-body.tema-claro {
-  --fundo: #e5e7eb;
-  --painel: #ffffff;
-  --texto: #111827;
-  color: var(--texto);
-}
-
-body.tema-claro .topo p,
-body.tema-claro .informacao span,
-body.tema-claro .dica {
-  color: #4b5563;
-}
-
-body.tema-claro footer {
-  color: #4b5563;
-}
-
-/* Adaptação para celulares */
-
-@media (max-width: 480px) {
   body {
     padding: 10px;
   }
 
-  .informacao {
-    padding: 10px 3px;
-  }
-
-  .informacao strong {
-    font-size: 19px;
-  }
-
-  .controles {
-    padding: 14px;
+  button {
+    padding: 12px 18px;
+    font-size: 16px;
   }
 }
-
-/* Respeita a preferência por menos animações */
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    transition: none !important;
-    animation: none !important;
-  }
-}
-
